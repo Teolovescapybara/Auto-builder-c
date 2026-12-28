@@ -5,7 +5,7 @@
   },
   "id": "teo.autolevel-generator",
   "name": "AutoLevel Generator",
-  "version": "v0.1.0",
+  "version": "v0.2.0",
   "developer": "Teo",
   "description": "Generates a starter Geometry Dash level layout in the editor."
 }
