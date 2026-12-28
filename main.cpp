@@ -19,12 +19,10 @@ protected:
         m_diffLabel->setPosition({m_mainLayer->getContentSize().width / 2, 135.f});
         m_mainLayer->addChild(m_diffLabel);
 
-        // Cycle Difficulty Button
         auto diffSpr = ButtonSprite::create("Change Difficulty", "goldFont.fnt", "GJ_button_04.png", 0.7f);
         auto diffBtn = CCMenuItemSpriteExtra::create(diffSpr, this, menu_selector(ExtremeGenPopup::onCycleDiff));
         diffBtn->setPosition({0.f, -5.f});
 
-        // Generate Now Button
         auto genSpr = ButtonSprite::create("Generate Layout!", "goldFont.fnt", "GJ_button_01.png", 0.85f);
         auto genBtn = CCMenuItemSpriteExtra::create(genSpr, this, menu_selector(ExtremeGenPopup::onGenerate));
         genBtn->setPosition({0.f, -55.f});
@@ -60,7 +58,6 @@ protected:
         float x = 360.f;
         const float grid = 30.f;
 
-        // Speed scales with difficulty: 2x, 3x, or 4x
         int speedID = (m_difficulty == 1) ? 201 : (m_difficulty == 2 ? 202 : 203);
         spawn(speedID, x, 75.f);
         x += grid * 3;
@@ -69,7 +66,6 @@ protected:
             int mode = patternDist(rng);
 
             if (mode == 0) {
-                // CUBE: Triple/Quad spikes + tight orb chains
                 spawn(12, x, 15.f);
                 x += grid * 3;
 
@@ -79,11 +75,10 @@ protected:
                 }
                 x += grid * (spikes + 2.f);
 
-                // Elevated orb timing
                 spawn(1, x, 45.f);
                 spawn(8, x + grid, 15.f);
                 spawn(8, x + grid * 2, 15.f);
-                spawn(36, x + grid * 2.1f, 95.f); // Yellow orb
+                spawn(36, x + grid * 2.1f, 95.f);
                 spawn(8, x + grid * 3, 15.f);
                 spawn(8, x + grid * 4, 15.f);
                 spawn(1, x + grid * 5, 75.f);
@@ -91,7 +86,6 @@ protected:
                 x += grid * 8;
             }
             else if (mode == 1) {
-                // SHIP: Straight-fly corridor (gap tightens with difficulty)
                 spawn(13, x, 90.f);
                 x += grid * 3;
 
@@ -114,7 +108,6 @@ protected:
                 x += grid * 3;
             }
             else if (mode == 2) {
-                // WAVE: Tight sawblade zig-zag corridor
                 spawn(660, x, 90.f);
                 x += grid * 3;
 
@@ -134,7 +127,6 @@ protected:
                 x += grid * 3;
             }
             else {
-                // BALL: Fast ceiling/floor spike switches
                 spawn(47, x, 75.f);
                 x += grid * 3;
 
@@ -180,19 +172,22 @@ class $modify(ExtremeAutoBuilderUI, EditorUI) {
     bool init(LevelEditorLayer* editor) {
         if (!EditorUI::init(editor)) return false;
 
-        auto winSize = CCDirector::sharedDirector()->getWinSize();
-
         auto spr = ButtonSprite::create("EXTREME", "goldFont.fnt", "GJ_button_06.png", 0.55f);
         auto btn = CCMenuItemSpriteExtra::create(
             spr, this, menu_selector(ExtremeAutoBuilderUI::onOpenGenMenu)
         );
-        // Place cleanly at top-center right below the slider bar
-        btn->setPosition({winSize.width / 2.f, winSize.height - 52.f});
 
-        auto menu = CCMenu::create();
-        menu->setPosition({0.f, 0.f});
-        menu->addChild(btn);
-        this->addChild(menu, 100);
+        // Attach directly next to the Undo/Redo menu so it is always visible!
+        if (m_undoBtn && m_undoBtn->getParent()) {
+            auto parentMenu = m_undoBtn->getParent();
+            btn->setPosition({m_undoBtn->getPositionX() + 145.f, m_undoBtn->getPositionY()});
+            parentMenu->addChild(btn);
+        } else {
+            auto menu = CCMenu::create();
+            menu->setPosition({220.f, 270.f});
+            menu->addChild(btn);
+            this->addChild(menu, 100);
+        }
 
         return true;
     }
