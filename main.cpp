@@ -1,120 +1,155 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
+#include <random>
+#include <vector>
 
 using namespace geode::prelude;
 
-// Creates object data in Geometry Dash's normal editor object-string format.
-// The layouts are intentionally starter layouts, not verified Demon-rated levels.
-// Hard uses denser spike patterns and tighter gaps; real Extreme Demon gameplay
-// still requires playtesting and balancing by a human.
-static std::string makeLayout(int difficulty) {
-    std::string out;
-    auto add = [&](int id, int x, int y) {
-        if (!out.empty()) out += ";";
-        out += "1," + std::to_string(id) +
-               ",2," + std::to_string(x) +
-               ",3," + std::to_string(y);
-    };
+class $modify(ExtremeAutoBuilderUI, EditorUI) {
+    void onGenerateExtreme(CCObject*) {
+        auto editor = LevelEditorLayer::get();
+        if (!editor) return;
 
-    // Ground-level starter runway and repeated obstacle patterns.
-    add(1, 30, 15);
-    add(1, 60, 15);
-    add(1, 90, 15);
-    add(1, 120, 15);
-    add(1, 150, 15);
-    add(1, 180, 15);
+        std::random_device rd;
+        std::mt19937 rng(rd());
+        std::uniform_int_distribution<int> patternDist(0, 3);
+        std::uniform_int_distribution<int> coinFlip(0, 1);
 
-    int spacing = difficulty == 0 ? 150 : (difficulty == 1 ? 105 : 72);
-    int spikeCount = difficulty == 0 ? 8 : (difficulty == 1 ? 13 : 20);
-
-    for (int i = 0; i < spikeCount; ++i) {
-        int x = 240 + i * spacing;
-        add(8, x, 15); // spike
-        if (difficulty >= 1 && i % 3 == 1) add(8, x + 30, 15);
-        if (difficulty == 2 && i % 2 == 0) {
-            add(1, x + 54, 45); // elevated block for a tighter jump sequence
-        }
-    }
-
-    // A simple raised platform section near the end.
-    int endX = 240 + spikeCount * spacing;
-    for (int i = 0; i < 5; ++i) add(1, endX + i * 30, 45);
-    return out;
-}
-
-class AutoLevelPopup : public FLAlertLayer {
-protected:
-    void keyBackClicked() override { onClose(nullptr); }
-
-public:
-    static AutoLevelPopup* create() {
-        auto ret = new AutoLevelPopup();
-        if (ret && ret->init()) {
-            ret->autorelease();
-            return ret;
-        }
-        CC_SAFE_DELETE(ret);
-        return nullptr;
-    }
-
-    bool init() {
-        if (!FLAlertLayer::init(180.f)) return false;
-        this->setTitle("AutoLevel Generator");
-        auto winSize = CCDirector::sharedDirector()->getWinSize();
-
-        auto makeButton = [&](const char* label, int difficulty, float x) {
-            auto text = CCLabelBMFont::create(label, "goldFont.fnt");
-            auto button = CCMenuItemLabel::create(text, this, menu_selector(AutoLevelPopup::onDifficulty));
-            button->setTag(difficulty);
-            auto menu = CCMenu::create();
-            menu->addChild(button);
-            menu->setPosition({x, winSize.height / 2.f - 15.f});
-            this->addChild(menu);
+        auto spawn = [&](int id, float x, float y, float rot = 0.f) {
+            if (auto obj = editor->createObject(id, {x, y}, false)) {
+                if (rot != 0.f) obj->setRotation(rot);
+            }
         };
 
-        makeButton("Easy", 0, winSize.width / 2.f - 105.f);
-        makeButton("Medium", 1, winSize.width / 2.f);
-        makeButton("Hard", 2, winSize.width / 2.f + 105.f);
-        return true;
-    }
+        // Ground base height in GD editor is y = 15 (center of first 30x30 grid block)
+        float x = 360.f;
+        const float grid = 30.f;
 
-    void onDifficulty(CCObject* sender) {
-        auto editor = LevelEditorLayer::get();
-        if (!editor) {
-            FLAlertLayer::create("AutoLevel", "Open a level in the editor first.", "OK")->show();
-            return;
+        // Start with 2x Speed Portal (201)
+        spawn(201, x, 75.f);
+        x += grid * 3;
+
+        for (int section = 0; section < 14; ++section) {
+            int mode = patternDist(rng);
+
+            if (mode == 0) {
+                // EXTREME CUBE: Triple spikes + elevated orb chain
+                spawn(12, x, 15.f); // Cube portal
+                x += grid * 3;
+
+                // Triple spike on floor (ID 8 = standard spike)
+                spawn(8, x, 15.f);
+                spawn(8, x + grid, 15.f);
+                spawn(8, x + grid * 2, 15.f);
+                x += grid * 4.5f;
+
+                // Elevated block + tight yellow orb jump over spikes
+                spawn(1, x, 45.f);
+                spawn(8, x + grid, 15.f);
+                spawn(8, x + grid * 2, 15.f);
+                spawn(36, x + grid * 2.2f, 95.f); // Yellow orb
+                spawn(8, x + grid * 3, 15.f);
+                spawn(8, x + grid * 4, 15.f);
+                spawn(1, x + grid * 5, 75.f); // Landing block
+                spawn(8, x + grid * 5, 105.f); // Top spike (must drop/jump cleanly)
+                x += grid * 8;
+            }
+            else if (mode == 1) {
+                // EXTREME SHIP: Tight straight-fly corridor
+                spawn(13, x, 90.f); // Ship portal
+                x += grid * 3;
+
+                float floorY = 45.f;
+                float gap = 105.f; // Tight 2.5-block vertical corridor
+
+                for (int i = 0; i < 10; ++i) {
+                    // Bottom block + upward spike
+                    spawn(1, x, floorY);
+                    spawn(8, x, floorY + grid, 0.f);
+
+                    // Top block + downward spike
+                    float ceilY = floorY + gap + grid;
+                    spawn(1, x, ceilY);
+                    spawn(8, x, ceilY - grid, 180.f);
+
+                    // Slight vertical wave in corridor
+                    floorY += (coinFlip(rng) == 0 ? 15.f : -15.f);
+                    if (floorY < 15.f) floorY = 15.f;
+                    if (floorY > 135.f) floorY = 135.f;
+
+                    x += grid;
+                }
+                x += grid * 3;
+            }
+            else if (mode == 2) {
+                // EXTREME WAVE: Narrow zig-zag spikes
+                spawn(660, x, 90.f); // Wave portal
+                x += grid * 3;
+
+                float centerY = 120.f;
+                int dir = 1;
+                for (int i = 0; i < 12; ++i) {
+                    // Sawblades (ID 88) forming a tight diagonal wave tunnel
+                    spawn(88, x, centerY - 68.f);
+                    spawn(88, x, centerY + 68.f);
+
+                    centerY += dir * 30.f;
+                    if (centerY >= 195.f) dir = -1;
+                    if (centerY <= 75.f) dir = 1;
+                    x += grid * 1.2f;
+                }
+                x += grid * 3;
+            }
+            else {
+                // EXTREME BALL: Fast ceiling-to-floor spike switches
+                spawn(47, x, 75.f); // Ball portal
+                spawn(202, x, 135.f); // 3x Speed portal
+                x += grid * 3;
+
+                for (int i = 0; i < 6; ++i) {
+                    // Ceiling platform
+                    spawn(1, x, 165.f);
+                    spawn(1, x + grid, 165.f);
+                    spawn(1, x + grid * 2, 165.f);
+
+                    if (i % 2 == 0) {
+                        // Floor spike -> must switch to ceiling
+                        spawn(8, x + grid, 15.f, 0.f);
+                    } else {
+                        // Ceiling spike -> must switch to floor
+                        spawn(8, x + grid, 135.f, 180.f);
+                    }
+                    x += grid * 3.5f;
+                }
+                spawn(201, x, 75.f); // Back to 2x speed
+                x += grid * 3;
+            }
         }
-        int difficulty = sender->getTag();
-        auto objects = makeLayout(difficulty);
-        auto created = editor->createObjectsFromString(objects, false, false);
-        if (created) {
-            FLAlertLayer::create(
-                "AutoLevel",
-                "Layout generated. Save the level, then playtest it. Hard is an Extreme Demon target, not a verified Extreme Demon.",
-                "OK"
-            )->show();
-        } else {
-            FLAlertLayer::create("AutoLevel", "Could not generate the layout.", "OK")->show();
-        }
-        this->keyBackClicked();
+
+        editor->updateButtons();
+        FLAlertLayer::create(
+            "Extreme Generator",
+            "Generated an Extreme Demon layout! Use Playtest to verify.",
+            "OK"
+        )->show();
     }
-};
 
-class $modify(AutoLevelEditorUI, EditorUI) {
-    bool init(LevelEditorLayer* editorLayer) {
-        if (!EditorUI::init(editorLayer)) return false;
+    bool init(LevelEditorLayer* editor) {
+        if (!EditorUI::init(editor)) return false;
 
-        auto label = CCLabelBMFont::create("AUTO", "goldFont.fnt");
-        auto button = CCMenuItemLabel::create(label, this, menu_selector(AutoLevelEditorUI::onAutoLevel));
-        auto menu = CCMenu::createWithItem(button);
-        menu->setID("teo-autolevel-menu"_spr);
-        menu->setPosition({CCDirector::sharedDirector()->getWinSize().width - 48.f, 45.f});
-        this->addChild(menu, 1000);
+        auto spr = CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
+        if (!spr) spr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
+        spr->setScale(0.45f);
+
+        auto btn = CCMenuItemSpriteExtra::create(
+            spr, this, menu_selector(ExtremeAutoBuilderUI::onGenerateExtreme)
+        );
+
+        auto menu = CCMenu::create();
+        menu->addChild(btn);
+        menu->setPosition({45.f, 145.f});
+        this->addChild(menu, 100);
+
         return true;
-    }
-
-    void onAutoLevel(CCObject*) {
-        auto popup = AutoLevelPopup::create();
-        if (popup) popup->show();
     }
 };
