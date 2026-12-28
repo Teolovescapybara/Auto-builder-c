@@ -146,7 +146,6 @@ protected:
             }
         }
 
-        editor->updateButtons();
         this->onClose(nullptr);
     }
 
