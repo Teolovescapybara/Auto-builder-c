@@ -1,0 +1,11 @@
+{
+  "geode": "v5.0.0",
+  "gd": {
+    "android": "*"
+  },
+  "id": "teo.autolevel-generator",
+  "name": "AutoLevel Generator",
+  "version": "v0.1.0",
+  "developer": "Teo",
+  "description": "Generates a starter Geometry Dash level layout in the editor."
+}
