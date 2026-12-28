@@ -7,23 +7,23 @@ using namespace geode::prelude;
 
 class ExtremeGenPopup : public geode::Popup {
 protected:
-    int m_difficulty = 2; // 1 = Insane Demon, 2 = Extreme Demon, 3 = Impossible
+    int m_difficulty = 2;
     CCLabelBMFont* m_diffLabel = nullptr;
 
     bool init() override {
         if (!Popup::init(320.f, 210.f)) return false;
         this->setTitle("Extreme Level Generator");
 
-        m_diffLabel = CCLabelBMFont::create("Difficulty: EXTREME DEMON", "goldFont.fnt");
-        m_diffLabel->setScale(0.65f);
+        m_diffLabel = CCLabelBMFont::create("Difficulty: EXTREME DEMON", "bigFont.fnt");
+        m_diffLabel->setScale(0.55f);
         m_diffLabel->setPosition({m_mainLayer->getContentSize().width / 2, 135.f});
         m_mainLayer->addChild(m_diffLabel);
 
-        auto diffSpr = ButtonSprite::create("Change Difficulty", "goldFont.fnt", "GJ_button_04.png", 0.7f);
+        auto diffSpr = ButtonSprite::create("Change Difficulty", "bigFont.fnt", "GJ_button_04.png", 0.6f);
         auto diffBtn = CCMenuItemSpriteExtra::create(diffSpr, this, menu_selector(ExtremeGenPopup::onCycleDiff));
         diffBtn->setPosition({0.f, -5.f});
 
-        auto genSpr = ButtonSprite::create("Generate Layout!", "goldFont.fnt", "GJ_button_01.png", 0.85f);
+        auto genSpr = ButtonSprite::create("Generate Layout!", "bigFont.fnt", "GJ_button_01.png", 0.7f);
         auto genBtn = CCMenuItemSpriteExtra::create(genSpr, this, menu_selector(ExtremeGenPopup::onGenerate));
         genBtn->setPosition({0.f, -55.f});
 
@@ -172,22 +172,18 @@ class $modify(ExtremeAutoBuilderUI, EditorUI) {
     bool init(LevelEditorLayer* editor) {
         if (!EditorUI::init(editor)) return false;
 
-        auto spr = ButtonSprite::create("EXTREME", "goldFont.fnt", "GJ_button_06.png", 0.55f);
+        auto winSize = CCDirector::sharedDirector()->getWinSize();
+
+        auto spr = ButtonSprite::create("EXTREME", "bigFont.fnt", "GJ_button_06.png", 0.5f);
         auto btn = CCMenuItemSpriteExtra::create(
             spr, this, menu_selector(ExtremeAutoBuilderUI::onOpenGenMenu)
         );
+        btn->setPosition({0.f, 0.f});
 
-        // Attach directly next to the Undo/Redo menu so it is always visible!
-        if (m_undoBtn && m_undoBtn->getParent()) {
-            auto parentMenu = m_undoBtn->getParent();
-            btn->setPosition({m_undoBtn->getPositionX() + 145.f, m_undoBtn->getPositionY()});
-            parentMenu->addChild(btn);
-        } else {
-            auto menu = CCMenu::create();
-            menu->setPosition({220.f, 270.f});
-            menu->addChild(btn);
-            this->addChild(menu, 100);
-        }
+        auto menu = CCMenu::create();
+        menu->setPosition({winSize.width * 0.52f, winSize.height * 0.74f});
+        menu->addChild(btn);
+        this->addChild(menu, 999);
 
         return true;
     }
